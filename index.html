@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>机甲刃斗场</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080e1c;color:white;font-family:Arial;overflow:hidden;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:absolute;top:15px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px}
+.panel{background:#15243c;padding:9px;border-radius:10px;font-size:12px}
+.bar{height:9px;width:25vw;background:#333;margin-top:5px;border-radius:10px;overflow:hidden}
+.fill{height:100%;background:#25e6a5;width:100%}
+#enemyFill{background:#ff4268}
+#title{position:absolute;top:70px;width:100%;text-align:center;font-size:24px;font-weight:bold;color:#65eaff}
+#stick{position:absolute;bottom:25px;left:22px;width:120px;height:120px;border:2px solid #77dfff;border-radius:50%;background:#ffffff18}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;background:#7edfff;border-radius:50%}
+.buttons{position:absolute;right:20px;bottom:35px;display:flex;gap:12px}
+button{width:65px;height:65px;border:2px solid #a5eaff;border-radius:50%;background:#174d78;color:white;font-weight:bold}
+#attack{background:#a52b50}
+#message{display:none;position:absolute;top:42%;width:100%;text-align:center;font-size:32px;font-weight:bold}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+<div class="panel">我方<div class="bar"><div id="pbar" class="fill"></div></div></div>
+<div class="panel" id="timer">00:00</div>
+<div class="panel">敌方<div class="bar"><div id="ebar" class="fill"></div></div></div>
+</div>
+<div id="title">机甲刃斗场</div>
+<div id="stick"><div id="knob"></div></div>
+<div class="buttons">
+<button id="dash">冲刺</button>
+<button id="attack">攻击</button>
+</div>
+<div id="message"></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H;
+function resize(){W=c.width=innerWidth;H=c.height=innerHeight}
+onresize=resize;resize();
+let p={x:-70,y:30,hp:100},e={x:70,y:-30,hp:100};
+let joy={x:0,y:0},dash=0,cd=0,over=false,start=Date.now();
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+stick.onpointerdown=stick.onpointermove=ev=>{
+if(ev.buttons){let r=stick.getBoundingClientRect(),dx=ev.clientX-r.left-60,dy=ev.clientY-r.top-60,m=Math.hypot(dx,dy)||1;
+dx*=Math.min(1,40/m);dy*=Math.min(1,40/m);
+joy.x=dx/40;joy.y=dy/40;knob.style.transform=`translate(${dx}px,${dy}px)`}};
+stick.onpointerup=stick.onpointercancel=()=>{joy.x=joy.y=0;knob.style.transform=''};
+document.getElementById('dash').onclick=()=>dash=.25;
+document.getElementById('attack').onclick=()=>{
+if(over||cd>0)return;cd=.5;
+if(Math.hypot(e.x-p.x,e.y-p.y)<110){e.hp=Math.max(0,e.hp-15);if(!e.hp)end(true)}
+};
+function end(win){over=true;let m=document.getElementById('message');m.style.display='block';m.innerHTML=(win?'胜利！':'挑战失败')+'<br><button onclick="location.reload()">再来一局</button>'}
+function mech(o,color,angle){
+x.save();x.translate(W/2+o.x,H*.52+o.y*.55);x.rotate(angle);
+x.shadowColor=color;x.shadowBlur=15;
+x.fillStyle=color;x.beginPath();x.moveTo(-30,-18);x.lineTo(-20,-35);x.lineTo(20,-35);x.lineTo(30,-18);x.lineTo(25,20);x.lineTo(-25,20);x.fill();
+x.fillStyle='#14243c';x.fillRect(-15,-23,30,35);
+x.fillStyle='#baffff';x.fillRect(-9,-15,18,5);
+x.fillStyle=color;x.beginPath();x.moveTo(-28,0);x.lineTo(-52,-20);x.lineTo(-42,15);x.fill();x.beginPath();x.moveTo(28,0);x.lineTo(52,-20);x.lineTo(42,15);x.fill();
+x.strokeStyle='#dfffff';x.lineWidth=5;x.beginPath();x.moveTo(0,-25);x.lineTo(0,-65);x.stroke();
+x.restore();
+}
+function frame(){
+x.clearRect(0,0,W,H);
+let g=x.createRadialGradient(W/2,H/2,20,W/2,H/2,W);
+g.addColorStop(0,'#193b60');g.addColorStop(1,'#050914');x.fillStyle=g;x.fillRect(0,0,W,H);
+x.save();x.translate(W/2,H*.52);x.scale(1,.58);
+x.strokeStyle='#2388b5';x.lineWidth=4;x.shadowColor='#00dfff';x.shadowBlur=18;
+x.beginPath();x.ellipse(0,0,220,170,0,0,7);x.stroke();
+x.restore();
+if(!over){
+p.x+=joy.x*3.2;p.y+=joy.y*3.2;p.x=Math.max(-150,Math.min(150,p.x));p.y=Math.max(-110,Math.min(110,p.y));
+let dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;
+if(d>60){e.x+=dx/d*1.5;e.y+=dy/d*1.5}
+else if(Math.random()<.018){p.hp=Math.max(0,p.hp-5);if(!p.hp)end(false)}
+cd=Math.max(0,cd-.016);dash=Math.max(0,dash-.016);
+}
+let a=Math.atan2(e.y-p.y,e.x-p.x);
+mech(e,'#ef4569',a);mech(p,'#16c9f0',a);
+document.getElementById('pbar').style.width=p.hp+'%';
+document.getElementById('ebar').style.width=e.hp+'%';
+let sec=Math.floor((Date.now()-start)/1000);
+document.getElementById('timer').textContent='00:'+String(sec%60).padStart(2,'0');
+requestAnimationFrame(frame)
+}
+frame();
+</script>
+</body>
+</html>
